@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#a8edea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="体調記録">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>体調記録</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif; background: #f5f7fa; color: #333; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 80px; }
+
+  /* Header */
+  .header { background: linear-gradient(135deg, #a8edea, #fed6e3); padding: 20px 16px 16px; position: sticky; top: 0; z-index: 100; }
+  .header h1 { font-size: 20px; font-weight: 700; color: #444; }
+  .header .date { font-size: 16px; color: #666; margin-top: 4px; font-weight: 600; }
+
+  /* Tab bar */
+  .tab-bar { display: flex; background: #fff; border-bottom: 1px solid #eee; position: sticky; top: 72px; z-index: 99; }
+  .tab-btn { flex: 1; padding: 12px 4px; border: none; background: none; font-size: 13px; color: #999; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; }
+  .tab-btn.active { color: #e8a0b0; border-bottom-color: #e8a0b0; font-weight: 600; }
+
+  /* Pages */
+  .page { display: none; padding: 12px; }
+  .page.active { display: block; }
+
+  /* Section card */
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+
+  /* Toggle buttons */
+  .toggle-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toggle-btn { padding: 8px 14px; border-radius: 20px; border: 2px solid #eee; background: #f9f9f9; font-size: 13px; cursor: pointer; transition: all .2s; white-space: nowrap; }
+  .c-bentu.toggle-btn.selected  { background: #8bc34a; border-color: #8bc34a; color: #fff; }
+  .c-seiri.toggle-btn.selected  { background: #e91e8c; border-color: #e91e8c; color: #fff; }
+  .c-zutsuu.toggle-btn.selected { background: #7c6fc0; border-color: #7c6fc0; color: #fff; }
+  .c-taichou.toggle-btn.selected{ background: #29b6f6; border-color: #29b6f6; color: #fff; }
+  .c-kinmu.toggle-btn.selected  { background: #ff9800; border-color: #ff9800; color: #fff; }
+  .c-tenki.toggle-btn.selected  { background: #4dd0e1; border-color: #4dd0e1; color: #fff; }
+
+  /* Colors per category */
+  .c-bentu { color: #8bc34a; }
+  .c-seiri { color: #e91e8c; }
+  .c-zutsuu { color: #7c6fc0; }
+  .c-taichou { color: #29b6f6; }
+  .c-kinmu { color: #ff9800; }
+  .c-tenki { color: #00acc1; }
+
+  /* Rating stars / faces */
+  .face-row { display: flex; gap: 8px; }
+  .face-btn { flex: 1; padding: 8px 4px; border-radius: 12px; border: 2px solid #eee; background: #f9f9f9; font-size: 22px; cursor: pointer; text-align: center; transition: all .2s; }
+  .face-btn.selected { border-color: #29b6f6; background: #e3f4fd; }
+
+  /* Memo */
+  .memo-input { width: 100%; border: 1px solid #eee; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-family: inherit; resize: none; outline: none; background: #fafafa; }
+  .memo-input:focus { border-color: #a8edea; background: #fff; }
+
+  /* Save button */
+  .save-btn { width: 100%; padding: 14px; border-radius: 14px; border: none; background: linear-gradient(135deg, #a8edea, #fed6e3); color: #444; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+
+  /* Calendar */
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav button { background: none; border: none; font-size: 20px; cursor: pointer; padding: 4px 12px; color: #666; }
+  .cal-nav span { font-size: 16px; font-weight: 600; }
+  .cal-labels { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+  .cal-day-label { text-align: center; font-size: 11px; color: #999; padding: 4px 0; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 52px; gap: 4px; }
+  .cal-day { border-radius: 10px; background: #fff; padding: 4px; cursor: pointer; border: 1px solid #f0f0f0; transition: all .2s; overflow: hidden; }
+  .cal-day:hover { border-color: #a8edea; }
+  .cal-day.today { border-color: #e8a0b0; background: #fff5f8; }
+  .cal-day.has-record { background: #f0fdf4; }
+  .cal-day .day-num { font-size: 11px; color: #666; font-weight: 500; }
+  .cal-day.today .day-num { color: #e8a0b0; font-weight: 700; }
+  .cal-day .dots { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .cal-day.empty { background: transparent; border: none; cursor: default; }
+
+  /* History list */
+  .history-item { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.05); }
+  .history-date { font-size: 13px; color: #999; margin-bottom: 8px; font-weight: 600; }
+  .history-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .history-tag { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+  .history-memo { font-size: 13px; color: #777; }
+  .history-advice { margin-top: 8px; }
+  .history-advice summary { font-size: 13px; font-weight: 600; color: #4caf50; cursor: pointer; list-style: none; padding: 4px 0; }
+  .history-advice summary::-webkit-details-marker { display: none; }
+  .history-advice summary::before { content: '▸ '; }
+  .history-advice[open] summary::before { content: '▾ '; }
+  .history-advice-body { margin-top: 6px; font-size: 13px; }
+  .history-del { float: right; background: none; border: none; color: #ddd; font-size: 16px; cursor: pointer; }
+  .history-del:hover { color: #e88; }
+
+  /* Detail modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 20px 20px 0 0; padding: 20px; width: 100%; max-width: 480px; max-height: 85vh; overflow-y: auto; }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+  .modal-close { float: right; background: none; border: none; font-size: 22px; color: #ccc; cursor: pointer; }
+
+  /* Toast */
+  .toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 24px; border-radius: 24px; font-size: 14px; z-index: 999; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 40px 20px; color: #bbb; font-size: 14px; }
+
+  /* Bottom nav */
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: #fff; border-top: 1px solid #eee; display: flex; z-index: 150; }
+  .nav-btn { flex: 1; padding: 10px 4px 6px; border: none; background: none; font-size: 22px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .nav-btn span { font-size: 10px; color: #bbb; }
+  .nav-btn.active span { color: #e8a0b0; }
+
+  .sub-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+  .date-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .date-card-row { display: flex; align-items: center; gap: 10px; }
+  .date-card-label { font-size: 14px; font-weight: 600; color: #555; }
+  .date-input { font-size: 15px; padding: 6px 10px; border: 1px solid #e0e0e0; border-radius: 10px; background: #fafafa; color: #333; }
+  .date-today-btn { font-size: 12px; padding: 6px 12px; border: 1px solid #e8a0b0; border-radius: 16px; background: #fff; color: #e8a0b0; cursor: pointer; display: none; }
+  .date-today-btn.show { display: inline-block; }
+
+  /* Calendar prediction markers */
+  .cal-day.pred-period { background: #fff0f5; border: 1px dashed #e91e8c; }
+  .cal-day.pred-pms { background: #fff8e1; border: 1px dashed #ffb300; }
+  .cal-day.pred-ovu { background: #f3e5f5; border: 1px dashed #ab47bc; }
+  .pred-mark { font-size: 9px; margin-top: 1px; line-height: 1; }
+
+  /* Analysis */
+  .range-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .range-btn { flex: 1; padding: 8px; border-radius: 20px; border: 2px solid #eee; background: #fff; font-size: 13px; cursor: pointer; color: #888; }
+  .range-btn.active { border-color: #29b6f6; background: #e3f4fd; color: #0277bd; font-weight: 600; }
+  .cycle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cycle-stat { background: #fce4ec; border-radius: 12px; padding: 12px; text-align: center; }
+  .cycle-stat .lbl { font-size: 11px; color: #c2185b; }
+  .cycle-stat .val { font-size: 16px; font-weight: 700; color: #ad1457; margin-top: 4px; }
+  .cycle-stat.ovu { background: #f3e5f5; } .cycle-stat.ovu .lbl { color:#8e24aa } .cycle-stat.ovu .val { color:#6a1b9a }
+  .cycle-stat.pms { background: #fff8e1; } .cycle-stat.pms .lbl { color:#f57f17 } .cycle-stat.pms .val { color:#e65100 }
+  .cycle-stat.cyc { background: #e3f4fd; } .cycle-stat.cyc .lbl { color:#0277bd } .cycle-stat.cyc .val { color:#01579b }
+  .count-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3f3f3; font-size: 14px; }
+  .count-row:last-child { border-bottom: none; }
+  .count-row .n { font-weight: 700; color: #444; }
+  .insight { background: #f0fdf4; border-left: 3px solid #66bb6a; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; line-height: 1.6; color: #555; }
+  .insight.warn { background: #fff3e0; border-left-color: #ffa726; }
+</style>
+</head>
+<body>
+
+<!-- ログインゲート -->
+<div id="loginOverlay" style="position:fixed;inset:0;z-index:9999;background:#f5f7fa;display:flex;align-items:center;justify-content:center;padding:24px">
+  <div style="background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+    <h1 style="font-size:20px;font-weight:700;margin-bottom:4px">体調記録 🌸</h1>
+    <p style="font-size:13px;color:#999;margin-bottom:20px">ログインしてください</p>
+    <input id="loginEmail" type="email" autocomplete="username" placeholder="メールアドレス"
+      style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;font-size:15px;margin-bottom:10px">
+    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="パスワード"
+      onkeydown="if(event.key==='Enter')doLogin()"
+      style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;font-size:15px;margin-bottom:14px">
+    <button onclick="doLogin()"
+      style="width:100%;padding:13px;background:linear-gradient(135deg,#a8edea,#fed6e3);color:#444;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">ログイン</button>
+    <p id="loginError" style="color:#e53935;font-size:13px;margin-top:12px;min-height:18px"></p>
+  </div>
+</div>
+
+<div class="header">
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <h1>体調記録 🌸</h1>
+    <button onclick="doLogout()" style="background:rgba(255,255,255,0.5);border:none;color:#666;font-size:12px;padding:6px 12px;border-radius:14px;cursor:pointer">ログアウト</button>
+  </div>
+  <div class="date" id="headerDate"></div>
+</div>
+
+<!-- Pages -->
+<div class="page active" id="page-today">
+  <div class="card date-card">
+    <div class="date-card-row">
+      <span class="date-card-label">📅 記録する日</span>
+      <input type="date" id="entryDateInput" class="date-input" onchange="setEntryDate(this.value)">
+    </div>
+    <button class="date-today-btn" id="entryTodayBtn" onclick="setEntryDate(todayStr)">今日に戻す</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title c-tenki">🌤 天気・気圧</div>
+    <div style="font-size:12px;color:#aaa;margin-bottom:6px;">天気（複数選択OK・午前/午後など）</div>
+    <div class="toggle-row">
+      <button class="toggle-btn c-tenki" data-key="tenki" data-val="☀️晴れ" onclick="toggleTenki(this)">☀️晴れ</button>
+      <button class="toggle-btn c-tenki" data-key="tenki" data-val="⛅曇り" onclick="toggleTenki(this)">⛅曇り</button>
+      <button class="toggle-btn c-tenki" data-key="tenki" data-val="🌧雨" onclick="toggleTenki(this)">🌧雨</button>
+      <button class="toggle-btn c-tenki" data-key="tenki" data-val="❄️雪" onclick="toggleTenki(this)">❄️雪</button>
+    </div>
+    <div style="font-size:12px;color:#aaa;margin:8px 0 6px;">気圧の感じ</div>
+    <div class="toggle-row">
+      <button class="toggle-btn c-tenki" data-key="kiatsu" data-val="気にならない" onclick="toggleBtn(this)">気にならない</button>
+      <button class="toggle-btn c-tenki" data-key="kiatsu" data-val="少し重い" onclick="toggleBtn(this)">少し重い</button>
+      <button class="toggle-btn c-tenki" data-key="kiatsu" data-val="つらい(低気圧)" onclick="toggleBtn(this)">つらい(低気圧)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title c-kinmu">🏢 勤務・外出</div>
+    <div class="toggle-row" id="kinmu-row">
+      <button class="toggle-btn c-kinmu" data-key="kinmu" data-val="出社" onclick="toggleBtn(this)">出社</button>
+      <button class="toggle-btn c-kinmu" data-key="kinmu" data-val="在宅勤務" onclick="toggleBtn(this)">在宅勤務</button>
+      <button class="toggle-btn c-kinmu" data-key="kinmu" data-val="外出" onclick="toggleBtn(this)">外出</button>
+      <button class="toggle-btn c-kinmu" data-key="kinmu" data-val="家で過ごす" onclick="toggleBtn(this)">家で過ごす</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title c-bentu">🟢 便通</div>
+    <div class="toggle-row" id="bentu-row">
+      <button class="toggle-btn c-bentu" data-key="bentu" data-val="なし" onclick="toggleBtn(this)">なし</button>
+      <button class="toggle-btn c-bentu" data-key="bentu" data-val="1回" onclick="toggleBtn(this)">1回</button>
+      <button class="toggle-btn c-bentu" data-key="bentu" data-val="2回" onclick="toggleBtn(this)">2回</button>
+      <button class="toggle-btn c-bentu" data-key="bentu" data-val="3回以上" onclick="toggleBtn(this)">3回以上</button>
+    </div>
+    <div class="sub-row" id="bentu-state-row" style="display:none">
+      <button class="toggle-btn c-bentu" data-key="bentu_state" data-val="普通" onclick="toggleBtn(this)">普通</button>
+      <button class="toggle-btn c-bentu" data-key="bentu_state" data-val="下痢" onclick="toggleBtn(this)">下痢</button>
+      <button class="toggle-btn c-bentu" data-key="bentu_state" data-val="便秘気味" onclick="toggleBtn(this)">便秘気味</button>
+      <button class="toggle-btn c-bentu" data-key="bentu_state" data-val="硬め" onclick="toggleBtn(this)">硬め</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title c-seiri">🌸 生理</div>
+    <div class="toggle-row">
+      <button class="toggle-btn c-seiri" data-key="seiri" data-val="なし" onclick="toggleBtn(this)">なし</button>
+      <button class="toggle-btn c-seiri" data-key="seiri" data-val="生理前" onclick="toggleBtn(this)">生理前</button>
+      <button class="toggle-btn c-seiri" data-key="seiri" data-val="生理中" onclick="toggleBtn(this)">生理中</button>
+    </div>
+    <div class="sub-row" id="seiri-sub-row" style="display:none">
+      <button class="toggle-btn c-seiri" data-key="seiri_ryo" data-val="少ない" onclick="toggleBtn(this)">少ない</button>
+      <button class="toggle-btn c-seiri" data-key="seiri_ryo" data-val="普通" onclick="toggleBtn(this)">普通</button>
+      <button class="toggle-btn c-seiri" data-key="seiri_ryo" data-val="多い" onclick="toggleBtn(this)">多い</button>
+      <button class="toggle-btn c-seiri" data-key="seiri_itami" data-val="痛みなし" onclick="toggleBtn(this)">痛みなし</button>
+      <button class="toggle-btn c-seiri" data-key="seiri_itami" data-val="軽い痛み" onclick="toggleBtn(this)">軽い痛み</button>
+      <button class="toggle-btn c-seiri" data-key="seiri_itami" data-val="強い痛み" onclick="toggleBtn(this)">強い痛み</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title c-zutsuu">💜 頭痛</div>
+    <div class="toggle-row">
+      <button class="toggle-btn c-zutsuu" data-key="zutsuu" data-val="なし" onclick="toggleBtn(this)">なし</button>
+      <button class="toggle-btn c-zutsuu" data-key="zutsuu" data-val="軽い" onclick="toggleBtn(this)">軽い</button>
+      <button class="toggle-btn c-zutsuu" data-key="zutsuu" data-val="中程度" onclick="toggleBtn(this)">中程度</button>
+      <button class="toggle-btn c-zutsuu" data-key="zutsuu" data-val="ひどい" onclick="toggleBtn(this)">ひどい</button>
+    </div>
+    <div class="sub-row" id="zutsuu-sub-row" style="display:none">
+      <button class="toggle-btn c-zutsuu" data-key="zutsuu_type" data-val="片頭痛" onclick="toggleBtn(this)">片頭痛</button>
+      <button class="toggle-btn c-zutsuu" data-key="zutsuu_type" data-val="締め付け" onclick="toggleBtn(this)">締め付け</button>
+      <button class="toggle-btn c-zutsuu" data-key="zutsuu_type" data-val="目の奥" onclick="toggleBtn(this)">目の奥</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title c-taichou">💙 体調</div>
+    <div class="face-row">
+      <button class="face-btn" data-key="taichou" data-val="5" onclick="toggleFace(this)" title="最高">😊</button>
+      <button class="face-btn" data-key="taichou" data-val="4" onclick="toggleFace(this)" title="良い">🙂</button>
+      <button class="face-btn" data-key="taichou" data-val="3" onclick="toggleFace(this)" title="普通">😐</button>
+      <button class="face-btn" data-key="taichou" data-val="2" onclick="toggleFace(this)" title="悪い">😔</button>
+      <button class="face-btn" data-key="taichou" data-val="1" onclick="toggleFace(this)" title="最悪">😢</button>
+    </div>
+    <div style="margin-top:8px;">
+      <div style="font-size:12px;color:#aaa;margin-bottom:6px;">その他の症状</div>
+      <div class="toggle-row">
+        <button class="toggle-btn c-taichou" data-key="other" data-val="疲れ" onclick="toggleMulti(this)">疲れ</button>
+        <button class="toggle-btn c-taichou" data-key="other" data-val="むくみ" onclick="toggleMulti(this)">むくみ</button>
+        <button class="toggle-btn c-taichou" data-key="other" data-val="肩こり" onclick="toggleMulti(this)">肩こり</button>
+        <button class="toggle-btn c-taichou" data-key="other" data-val="不眠" onclick="toggleMulti(this)">不眠</button>
+        <button class="toggle-btn c-taichou" data-key="other" data-val="食欲不振" onclick="toggleMulti(this)">食欲不振</button>
+        <button class="toggle-btn c-taichou" data-key="other" data-val="イライラ" onclick="toggleMulti(this)">イライラ</button>
+        <button class="toggle-btn c-taichou" data-key="other" data-val="冷え" onclick="toggleMulti(this)">冷え</button>
+        <button class="toggle-btn c-taichou" data-key="other" data-val="腹痛" onclick="toggleMulti(this)">腹痛</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📝 メモ</div>
+    <textarea class="memo-input" id="memoInput" rows="3" placeholder="気になることを自由に..."></textarea>
+  </div>
+
+  <div class="card advice-card" id="adviceCard" style="display:none;background:linear-gradient(135deg,#fff8e1,#fce4ec);">
+    <div class="card-title">🌿 この日のワンポイント</div>
+    <div id="adviceContent" style="font-size:13.5px;line-height:1.7;color:#5a5a5a;"></div>
+  </div>
+
+  <button class="save-btn" onclick="saveToday()">この日の記録を保存</button>
+</div>
+
+<div class="page" id="page-calendar">
+  <div class="cal-nav">
+    <button onclick="changeMonth(-1)">‹</button>
+    <span id="calTitle"></span>
+    <button onclick="changeMonth(1)">›</button>
+  </div>
+  <div class="cal-labels">
+    <div class="cal-day-label">月</div>
+    <div class="cal-day-label">火</div>
+    <div class="cal-day-label">水</div>
+    <div class="cal-day-label">木</div>
+    <div class="cal-day-label">金</div>
+    <div class="cal-day-label">土</div>
+    <div class="cal-day-label" style="color:#e8a0b0">日</div>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+
+  <!-- 凡例 -->
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;padding:10px 12px;background:#fff;border-radius:12px;">
+    <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#666;"><div class="dot" style="background:#8bc34a"></div>便通</div>
+    <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#666;"><div class="dot" style="background:#e91e8c"></div>生理</div>
+    <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#666;"><div class="dot" style="background:#7c6fc0"></div>頭痛</div>
+    <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#666;"><div class="dot" style="background:#29b6f6"></div>体調</div>
+    <div style="width:100%;height:1px;background:#f0f0f0;margin:2px 0"></div>
+    <div style="font-size:12px;color:#666;">予測 → 🌸生理予定 / 🥚排卵日 / ⚠️PMS期</div>
+  </div>
+
+  <!-- 記録一覧 -->
+  <div style="font-size:13px;font-weight:600;color:#888;margin-bottom:8px;">記録一覧</div>
+  <div id="historyList"></div>
+</div>
+
+<div class="page" id="page-analysis">
+  <div class="card" id="cycleCard">
+    <div class="card-title c-seiri">🌸 生理周期の予測</div>
+    <div id="cycleContent"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title c-taichou">💙 体調スコアの推移</div>
+    <div class="range-row">
+      <button class="range-btn active" data-range="30" onclick="setAnalysisRange(30,this)">30日</button>
+      <button class="range-btn" data-range="90" onclick="setAnalysisRange(90,this)">90日</button>
+    </div>
+    <canvas id="moodChart" height="180"></canvas>
+    <div id="moodEmpty" class="empty" style="display:none">体調の記録がまだありません</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📊 この期間の記録（<span id="countRangeLabel">30</span>日）</div>
+    <div id="countContent"></div>
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#f1f8e9,#e8f5e9);">
+    <div class="card-title">🔍 気づき・傾向</div>
+    <div id="insightContent"></div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeEditModal()">×</button>
+    <div class="modal-title" id="editModalTitle"></div>
+
+    <div style="margin-bottom:12px">
+      <div class="card-title c-kinmu" style="font-size:13px;margin-bottom:8px">🏢 勤務・外出</div>
+      <div class="toggle-row">
+        <button class="toggle-btn c-kinmu" data-ekey="kinmu" data-val="出社" onclick="eToggle(this)">出社</button>
+        <button class="toggle-btn c-kinmu" data-ekey="kinmu" data-val="在宅勤務" onclick="eToggle(this)">在宅勤務</button>
+        <button class="toggle-btn c-kinmu" data-ekey="kinmu" data-val="外出" onclick="eToggle(this)">外出</button>
+        <button class="toggle-btn c-kinmu" data-ekey="kinmu" data-val="家で過ごす" onclick="eToggle(this)">家で過ごす</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <div class="card-title c-bentu" style="font-size:13px;margin-bottom:8px">🟢 便通</div>
+      <div class="toggle-row">
+        <button class="toggle-btn c-bentu" data-ekey="bentu" data-val="なし" onclick="eToggle(this)">なし</button>
+        <button class="toggle-btn c-bentu" data-ekey="bentu" data-val="1回" onclick="eToggle(this)">1回</button>
+        <button class="toggle-btn c-bentu" data-ekey="bentu" data-val="2回" onclick="eToggle(this)">2回</button>
+        <button class="toggle-btn c-bentu" data-ekey="bentu" data-val="3回以上" onclick="eToggle(this)">3回以上</button>
+      </div>
+      <div class="sub-row" id="e-bentu-state-row" style="display:none;margin-top:6px">
+        <button class="toggle-btn c-bentu" data-ekey="bentu_state" data-val="普通" onclick="eToggle(this)">普通</button>
+        <button class="toggle-btn c-bentu" data-ekey="bentu_state" data-val="下痢" onclick="eToggle(this)">下痢</button>
+        <button class="toggle-btn c-bentu" data-ekey="bentu_state" data-val="便秘気味" onclick="eToggle(this)">便秘気味</button>
+        <button class="toggle-btn c-bentu" data-ekey="bentu_state" data-val="硬め" onclick="eToggle(this)">硬め</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <div class="card-title c-seiri" style="font-size:13px;margin-bottom:8px">🌸 生理</div>
+      <div class="toggle-row">
+        <button class="toggle-btn c-seiri" data-ekey="seiri" data-val="なし" onclick="eToggle(this)">なし</button>
+        <button class="toggle-btn c-seiri" data-ekey="seiri" data-val="生理前" onclick="eToggle(this)">生理前</button>
+        <button class="toggle-btn c-seiri" data-ekey="seiri" data-val="生理中" onclick="eToggle(this)">生理中</button>
+      </div>
+      <div class="sub-row" id="e-seiri-sub-row" style="display:none;margin-top:6px">
+        <button class="toggle-btn c-seiri" data-ekey="seiri_ryo" data-val="少ない" onclick="eToggle(this)">少ない</button>
+        <button class="toggle-btn c-seiri" data-ekey="seiri_ryo" data-val="普通" onclick="eToggle(this)">普通</button>
+        <button class="toggle-btn c-seiri" data-ekey="seiri_ryo" data-val="多い" onclick="eToggle(this)">多い</button>
+        <button class="toggle-btn c-seiri" data-ekey="seiri_itami" data-val="痛みなし" onclick="eToggle(this)">痛みなし</button>
+        <button class="toggle-btn c-seiri" data-ekey="seiri_itami" data-val="軽い痛み" onclick="eToggle(this)">軽い痛み</button>
+        <button class="toggle-btn c-seiri" data-ekey="seiri_itami" data-val="強い痛み" onclick="eToggle(this)">強い痛み</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <div class="card-title c-zutsuu" style="font-size:13px;margin-bottom:8px">💜 頭痛</div>
+      <div class="toggle-row">
+        <button class="toggle-btn c-zutsuu" data-ekey="zutsuu" data-val="なし" onclick="eToggle(this)">なし</button>
+        <button class="toggle-btn c-zutsuu" data-ekey="zutsuu" data-val="軽い" onclick="eToggle(this)">軽い</button>
+        <button class="toggle-btn c-zutsuu" data-ekey="zutsuu" data-val="中程度" onclick="eToggle(this)">中程度</button>
+        <button class="toggle-btn c-zutsuu" data-ekey="zutsuu" data-val="ひどい" onclick="eToggle(this)">ひどい</button>
+      </div>
+      <div class="sub-row" id="e-zutsuu-sub-row" style="display:none;margin-top:6px">
+        <button class="toggle-btn c-zutsuu" data-ekey="zutsuu_type" data-val="片頭痛" onclick="eToggle(this)">片頭痛</button>
+        <button class="toggle-btn c-zutsuu" data-ekey="zutsuu_type" data-val="締め付け" onclick="eToggle(this)">締め付け</button>
+        <button class="toggle-btn c-zutsuu" data-ekey="zutsuu_type" data-val="目の奥" onclick="eToggle(this)">目の奥</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <div class="card-title c-taichou" style="font-size:13px;margin-bottom:8px">💙 体調</div>
+      <div class="face-row">
+        <button class="face-btn" data-ekey="taichou" data-val="5" onclick="eFace(this)">😊</button>
+        <button class="face-btn" data-ekey="taichou" data-val="4" onclick="eFace(this)">🙂</button>
+        <button class="face-btn" data-ekey="taichou" data-val="3" onclick="eFace(this)">😐</button>
+        <button class="face-btn" data-ekey="taichou" data-val="2" onclick="eFace(this)">😔</button>
+        <button class="face-btn" data-ekey="taichou" data-val="1" onclick="eFace(this)">😢</button>
+      </div>
+      <div class="toggle-row" style="margin-top:8px">
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="疲れ" onclick="eMulti(this)">疲れ</button>
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="むくみ" onclick="eMulti(this)">むくみ</button>
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="肩こり" onclick="eMulti(this)">肩こり</button>
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="不眠" onclick="eMulti(this)">不眠</button>
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="食欲不振" onclick="eMulti(this)">食欲不振</button>
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="イライラ" onclick="eMulti(this)">イライラ</button>
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="冷え" onclick="eMulti(this)">冷え</button>
+        <button class="toggle-btn c-taichou" data-ekey="other" data-val="腹痛" onclick="eMulti(this)">腹痛</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <div class="card-title c-tenki" style="font-size:13px;margin-bottom:8px">🌤 天気・気圧</div>
+      <div class="toggle-row">
+        <button class="toggle-btn c-tenki" data-ekey="tenki" data-val="☀️晴れ" onclick="eTenki(this)">☀️晴れ</button>
+        <button class="toggle-btn c-tenki" data-ekey="tenki" data-val="⛅曇り" onclick="eTenki(this)">⛅曇り</button>
+        <button class="toggle-btn c-tenki" data-ekey="tenki" data-val="🌧雨" onclick="eTenki(this)">🌧雨</button>
+        <button class="toggle-btn c-tenki" data-ekey="tenki" data-val="❄️雪" onclick="eTenki(this)">❄️雪</button>
+      </div>
+      <div class="toggle-row" style="margin-top:6px">
+        <button class="toggle-btn c-tenki" data-ekey="kiatsu" data-val="気にならない" onclick="eToggle(this)">気にならない</button>
+        <button class="toggle-btn c-tenki" data-ekey="kiatsu" data-val="少し重い" onclick="eToggle(this)">少し重い</button>
+        <button class="toggle-btn c-tenki" data-ekey="kiatsu" data-val="つらい(低気圧)" onclick="eToggle(this)">つらい(低気圧)</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:16px">
+      <div class="card-title" style="font-size:13px;margin-bottom:8px">📝 メモ</div>
+      <textarea class="memo-input" id="editMemo" rows="2" placeholder="気になることを自由に..."></textarea>
+    </div>
+
+    <button class="save-btn" onclick="saveEditRecord()">保存</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <button class="nav-btn active" id="nav-today" onclick="switchPage('today')">
+    <span style="font-size:22px">✏️</span>
+    <span>入力</span>
+  </button>
+  <button class="nav-btn" id="nav-calendar" onclick="switchPage('calendar')">
+    <span style="font-size:22px">📅</span>
+    <span>カレンダー</span>
+  </button>
+  <button class="nav-btn" id="nav-analysis" onclick="switchPage('analysis')">
+    <span style="font-size:22px">📊</span>
+    <span>分析</span>
+  </button>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// ── Firebase ────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyDOv4iUXGpD2ATuJ7VKD362NhYKIhlcE9Y",
+  authDomain: "kakeibo-9416c.firebaseapp.com",
+  projectId: "kakeibo-9416c",
+  storageBucket: "kakeibo-9416c.firebasestorage.app",
+  messagingSenderId: "689803958979",
+  appId: "1:689803958979:web:db6e7a7025036fafb66076"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const docRef = db.collection('health').doc('records');
+
+let _records = {};
+let _fbReady = false;
+
+const auth = firebase.auth();
+let _unsub = null;
+
+function startApp() {
+  if (_unsub) return;
+  _unsub = docRef.onSnapshot(doc => {
+    if (doc.exists) {
+      _records = doc.data().records || {};
+    } else {
+      _records = {};
+    }
+    if (!_fbReady) {
+      _fbReady = true;
+      init();
+    } else {
+      if (currentPage === 'calendar') { renderCalendar(); renderHistory(); }
+      if (currentPage === 'analysis') { renderAnalysis(); }
+    }
+  });
+}
+
+// ===== 認証ゲート =====
+auth.onAuthStateChanged(user => {
+  const overlay = document.getElementById('loginOverlay');
+  if (user) {
+    overlay.style.display = 'none';
+    startApp();
+  } else {
+    overlay.style.display = 'flex';
+  }
+});
+
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pw = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+  auth.signInWithEmailAndPassword(email, pw)
+    .then(() => { document.getElementById('loginPassword').value = ''; })
+    .catch(() => { errEl.textContent = 'メールアドレスまたはパスワードが違います'; });
+}
+
+function doLogout() {
+  if (_unsub) { _unsub(); _unsub = null; }
+  _fbReady = false;
+  _records = {};
+  auth.signOut();
+}
+
+function getAll() { return _records; }
+function saveAll(data) {
+  _records = data;
+  docRef.set({ records: data }, { merge: true });
+}
+
+// ── State ──────────────────────────────────────────
+let today = new Date();
+let todayStr = dateStr(today);
+let entryDate = todayStr;
+let record = {};
+let otherSymptoms = new Set();
+let tenkiSet = new Set();
+let calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+let currentPage = 'today';
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function dateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function formatDate(str) {
+  const [y,m,d] = str.split('-');
+  const days = ['日','月','火','水','木','金','土'];
+  const dt = new Date(+y, +m-1, +d);
+  return `${y}年${+m}月${+d}日（${days[dt.getDay()]}）`;
+}
+function shortDate(str) {
+  const [y,m,d] = str.split('-');
+  const days = ['日','月','火','水','木','金','土'];
+  const dt = new Date(+y, +m-1, +d);
+  return `${+m}/${+d}（${days[dt.getDay()]}）`;
+}
+function dateAdd(ds, n) {
+  const [y,m,d] = ds.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  dt.setDate(dt.getDate() + n);
+  return dateStr(dt);
+}
+function daysBetween(a, b) {
+  const [ay,am,ad] = a.split('-').map(Number);
+  const [by,bm,bd] = b.split('-').map(Number);
+  return Math.round((new Date(by,bm-1,bd) - new Date(ay,am-1,ad)) / 86400000);
+}
+
+// ── 生理周期の計算・予測 ─────────────────────────────
+function getPeriodStats() {
+  const all = getAll();
+  const days = Object.keys(all).filter(k => all[k].seiri === '生理中').sort();
+  if (days.length === 0) return null;
+  // 連続日をまとめて「開始日」を抽出
+  const starts = days.filter(d => { const p = dateAdd(d,-1); return !all[p] || all[p].seiri !== '生理中'; });
+  // 周期（開始日の間隔、直近6回平均）
+  const cycles = [];
+  for (let i = 1; i < starts.length; i++) cycles.push(daysBetween(starts[i-1], starts[i]));
+  const recent = cycles.slice(-6).filter(c => c >= 18 && c <= 45); // 異常値除外
+  const avgCycle = recent.length ? Math.round(recent.reduce((s,v)=>s+v,0)/recent.length) : 28;
+  // 生理日数（平均）
+  const lengths = starts.map(s => { let len=1, cur=s; while (all[dateAdd(cur,1)] && all[dateAdd(cur,1)].seiri === '生理中') { len++; cur = dateAdd(cur,1); } return len; });
+  const avgLen = lengths.length ? Math.round(lengths.reduce((s,v)=>s+v,0)/lengths.length) : 5;
+  const lastStart = starts[starts.length-1];
+  const nextStart = dateAdd(lastStart, avgCycle);
+  const ovulation = dateAdd(nextStart, -14);
+  const pmsStart = dateAdd(nextStart, -5);
+  return { starts, cycles, avgCycle, avgLen, lastStart, nextStart, ovulation, pmsStart, count: starts.length };
+}
+
+// 指定日が予測のどのフェーズかを返す
+function predFor(ds, stats) {
+  if (!stats || ds < todayStr) return null; // 未来のみ予測表示
+  const npEnd = dateAdd(stats.nextStart, stats.avgLen - 1);
+  if (ds >= stats.nextStart && ds <= npEnd) return 'period';
+  if (ds === stats.ovulation) return 'ovu';
+  if (ds >= stats.pmsStart && ds < stats.nextStart) return 'pms';
+  return null;
+}
+
+// ── Page switching ─────────────────────────────────
+function switchPage(name) {
+  currentPage = name;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'calendar') { renderCalendar(); renderHistory(); }
+  if (name === 'analysis') { renderAnalysis(); }
+}
+
+// ── Toggle logic ────────────────────────────────────
+function toggleBtn(btn) {
+  const key = btn.dataset.key;
+  const val = btn.dataset.val;
+  // Deselect siblings with same key
+  btn.closest('.toggle-row, .sub-row').querySelectorAll(`[data-key="${key}"]`).forEach(b => b.classList.remove('selected'));
+  if (record[key] === val) {
+    delete record[key];
+  } else {
+    btn.classList.add('selected');
+    record[key] = val;
+  }
+  // Show/hide sub rows
+  if (key === 'bentu') {
+    document.getElementById('bentu-state-row').style.display = (val !== 'なし' && record[key]) ? 'flex' : 'none';
+    if (val === 'なし') { delete record.bentu_state; document.querySelectorAll('[data-key="bentu_state"]').forEach(b=>b.classList.remove('selected')); }
+  }
+  if (key === 'seiri') {
+    document.getElementById('seiri-sub-row').style.display = (val === '生理中' && record[key]) ? 'flex' : 'none';
+    if (val !== '生理中') { delete record.seiri_ryo; delete record.seiri_itami; document.querySelectorAll('[data-key="seiri_ryo"],[data-key="seiri_itami"]').forEach(b=>b.classList.remove('selected')); }
+  }
+  if (key === 'zutsuu') {
+    document.getElementById('zutsuu-sub-row').style.display = (val !== 'なし' && record[key]) ? 'flex' : 'none';
+    if (val === 'なし') { delete record.zutsuu_type; document.querySelectorAll('[data-key="zutsuu_type"]').forEach(b=>b.classList.remove('selected')); }
+  }
+  updateAdvice();
+}
+
+function toggleFace(btn) {
+  const val = btn.dataset.val;
+  document.querySelectorAll('.face-btn').forEach(b => b.classList.remove('selected'));
+  if (record.taichou === val) { delete record.taichou; }
+  else { btn.classList.add('selected'); record.taichou = val; }
+  updateAdvice();
+}
+
+function toggleMulti(btn) {
+  const val = btn.dataset.val;
+  if (otherSymptoms.has(val)) {
+    otherSymptoms.delete(val);
+    btn.classList.remove('selected');
+  } else {
+    otherSymptoms.add(val);
+    btn.classList.add('selected');
+  }
+  record.other = [...otherSymptoms];
+  updateAdvice();
+}
+
+function toggleTenki(btn) {
+  const val = btn.dataset.val;
+  if (tenkiSet.has(val)) {
+    tenkiSet.delete(val);
+    btn.classList.remove('selected');
+  } else {
+    tenkiSet.add(val);
+    btn.classList.add('selected');
+  }
+  record.tenki = [...tenkiSet];
+  updateAdvice();
+}
+
+// ── 季節の養生（リトゥチャリヤ）────────────────────
+function getSeason(dateKey) {
+  const m = dateKey ? (parseInt(dateKey.split('-')[1])) : (new Date().getMonth() + 1);
+  if (m >= 3 && m <= 5) return 'spring';
+  if (m >= 6 && m <= 8) return 'summer';
+  if (m >= 9 && m <= 11) return 'autumn';
+  return 'winter';
+}
+
+// 記録用アドバイスHTMLを生成
+function buildAdviceHtml(r, dateKey) {
+  const s = SEASON_INFO[getSeason(dateKey)];
+  const tips = getAdvice(r, r.other || []);
+  let html = `<div style="background:rgba(255,255,255,.6);border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+    <div style="font-weight:600;margin-bottom:4px;">${s.emoji} ${s.name}の養生 — ${s.dosha}が乱れやすい時期</div>
+    <div style="font-size:13px;">${s.tip}</div>
+  </div>`;
+  if (tips.length > 0) html += tips.map(t => `<div style="margin-bottom:8px">${t}</div>`).join('');
+  return html;
+}
+
+const SEASON_INFO = {
+  spring: { emoji:'🌸', name:'春', dosha:'カパ（水）',
+    tip:'冬に溜まったカパが溶け出すデトックスの季節。<b>重い・油っこい・甘い・乳製品を控え</b>、苦味・渋味・辛味で軽やかに。早起きと運動でめぐりを促して。' },
+  summer: { emoji:'☀️', name:'夏', dosha:'ピッタ（火）',
+    tip:'火のエネルギーが高まる季節。<b>冷ます食材（きゅうり・ココナッツ・ミント・甘い果物）</b>を。辛い物・酸味・アルコール・直射日光は控えめに。' },
+  autumn: { emoji:'🍂', name:'秋', dosha:'ヴァータ（風）',
+    tip:'乾燥と冷えでヴァータが高まる季節。<b>温かく油分のある食事</b>と太白ごま油のオイルケアを。甘味・酸味・塩味で潤いと安定を。' },
+  winter: { emoji:'❄️', name:'冬', dosha:'ヴァータ＆カパ',
+    tip:'消化力が高まり滋養を蓄える季節。<b>温める食材・スパイス（生姜・シナモン）</b>と滋養ある食事を。冷たい物を避け、しっかり体を温めて。' },
+};
+
+// ── Advice (アーユルヴェーダの視点) ──────────────────
+function getAdvice(r, other) {
+  const tips = [];
+
+  // 便通 — 消化の火「アグニ」と腸の状態
+  if (r.bentu_state === '下痢') tips.push('🟢 <b>ピッタ（火）の乱れ</b>のサイン。冷ます食材（クミン・コリアンダー・フェンネル）と温かいお粥で消化を整えて。揚げ物・辛い物・アルコールは控えめに。');
+  else if (r.bentu_state === '便秘気味' || r.bentu_state === '硬め') tips.push('🟢 <b>ヴァータ（風）の乱れ</b>。朝一番に白湯＋ギーかオイルを少量、温かく油分のある食事を。就寝前にトリファラ（ハーブ）もおすすめ。');
+  else if (r.bentu === 'なし') tips.push('🟢 排出が滞ると未消化物「アーマ」が溜まりがち。白湯・生姜・腹部の時計回りマッサージでアグニ（消化の火）を点火して。');
+
+  // 生理 — 月経はヴァータが司る
+  if (r.seiri === '生理中') {
+    if (r.seiri_itami === '強い痛み') tips.push('🌸 生理痛は<b>ヴァータの乱れ</b>。下腹部・腰を太白ごま油で温めマッサージ、生姜湯で体を芯から温めて。この時期は激しい運動を避け休息第一に。');
+    else tips.push('🌸 月経期は浄化のとき。温かく消化に良い食事、鉄分（小豆・黒ごま・ほうれん草）を。冷たい飲み物・カフェインはヴァータを乱すので控えめに。');
+  } else if (r.seiri === '生理前') {
+    tips.push('🌸 PMSは<b>ヴァータ＆ピッタ</b>が高まる時期。甘酸っぱい温かい食事で安定を。ローズティー・アシュワガンダで心を落ち着けて。');
+  }
+
+  // 頭痛 — タイプ別ドーシャ
+  if (r.zutsuu && r.zutsuu !== 'なし') {
+    if (r.zutsuu_type === '片頭痛') tips.push('💜 ズキズキ痛む片頭痛は<b>ピッタ性</b>。こめかみに冷やしたペパーミントやサンダルウッドを。辛い物・直射日光・空腹を避けて。');
+    else if (r.zutsuu_type === '締め付け') tips.push('💜 締め付ける頭痛は<b>ヴァータ性</b>。首肩を太白ごま油で温めマッサージ、ナスヤ（鼻にオイル）も◎。規則正しい食事と休息を。');
+    else if (r.zutsuu_type === '目の奥') tips.push('💜 目の奥の痛みは<b>ピッタ＋眼精疲労</b>。バラ水で目元を冷やし、ギーを点眼するトリファラ洗眼も。画面から離れ遠くを見て。');
+    else tips.push('💜 頭痛時は白湯で水分を。こめかみにオイルを塗り、静かな環境で休息を。');
+  }
+
+  // 体調 — オージャス（生命エネルギー）
+  if (r.taichou === '1' || r.taichou === '2') tips.push('💙 オージャス（活力）が低下気味。温かく消化の良い食事、早めの就寝で回復を。ギー・アーモンド・なつめでエネルギーを補って。');
+
+  // その他症状
+  const o = other || [];
+  if (o.includes('疲れ')) tips.push('😴 疲れは<b>ヴァータ過剰</b>。太白ごま油の全身オイルマッサージ（アビヤンガ）と早めの就寝を。温かいミルク＋ナツメグも回復に。');
+  if (o.includes('むくみ')) tips.push('💧 むくみは<b>カパ（水）の停滞</b>。生姜・黒胡椒など温め発散する食材を。塩分・冷たい物・乳製品は控えめ、軽い運動で巡りを。');
+  if (o.includes('肩こり')) tips.push('💆 肩こりは<b>ヴァータの滞り</b>。温めた太白ごま油でマッサージし、首肩のストレッチを。同じ姿勢を続けないで。');
+  if (o.includes('不眠')) tips.push('🌙 不眠は<b>ヴァータの乱れ</b>。寝る前に足裏へ太白ごま油を塗り、ホットミルク＋ナツメグ。22時就寝を目標にリズムを整えて。');
+  if (o.includes('冷え')) tips.push('🧦 冷えは<b>ヴァータ＆カパ</b>。生姜・シナモン・黒胡椒など温め系スパイスを。首・手首・足首を温め、白湯を一日通して。');
+  if (o.includes('イライラ')) tips.push('🍵 イライラは<b>ピッタの高ぶり</b>。冷ます食材（きゅうり・ココナッツ・バラ）を。深呼吸と月光浴で心を鎮めて。辛い物・競争を避けて。');
+  if (o.includes('食欲不振')) tips.push('🍲 食欲不振はアグニ（消化の火）の低下。食前に生姜＋レモン＋塩を少量で点火。無理せず温かいスープから。');
+  if (o.includes('腹痛')) tips.push('🫖 腹痛時はクミン・フェンネル・コリアンダーのティーで消化を助けて。お腹を温め、消化に優しいものを少量ずつ。');
+
+  // 気圧 — 低気圧はヴァータを乱す
+  if (r.kiatsu === 'つらい(低気圧)') tips.push('🌧 低気圧の不調は<b>ヴァータの乱れ</b>。耳まわりをやさしくマッサージし、温かい飲み物と規則正しい生活でヴァータを鎮めて。生姜・シナモンも◎。');
+
+  // 何も問題なし
+  const hasIssue = tips.length > 0;
+  if (!hasIssue && (r.taichou === '4' || r.taichou === '5')) {
+    tips.push('☀️ オージャス充実！この調子で、白湯・規則正しい食事・適度な運動でドーシャのバランスを保ちましょう。');
+  }
+
+  return tips;
+}
+
+function updateAdvice() {
+  const card = document.getElementById('adviceCard');
+  const content = document.getElementById('adviceContent');
+  const s = SEASON_INFO[getSeason(entryDate)];
+  const tips = getAdvice(record, [...otherSymptoms]);
+
+  // 季節の養生は常に表示
+  let html = `<div style="background:rgba(255,255,255,.5);border-radius:10px;padding:10px 12px;margin-bottom:10px;">
+    <div style="font-weight:600;margin-bottom:4px;">${s.emoji} ${s.name}の養生 — ${s.dosha}が乱れやすい時期</div>
+    <div style="font-size:13px;">${s.tip}</div>
+  </div>`;
+
+  if (tips.length > 0) {
+    html += tips.map(t => `<div style="margin-bottom:8px">${t}</div>`).join('');
+  }
+
+  content.innerHTML = html;
+  card.style.display = 'block';
+}
+
+// ── Save today ──────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function saveToday() {
+  const memoVal = document.getElementById('memoInput').value.trim();
+  const hasData = record.kinmu || record.bentu || record.seiri || record.zutsuu || record.taichou || otherSymptoms.size > 0 || tenkiSet.size > 0 || record.kiatsu || memoVal;
+  if (!hasData) { showToast('項目を選んでから保存してください'); return; }
+  record.other = [...otherSymptoms];
+  record.tenki = [...tenkiSet];
+  record.memo = memoVal;
+  record.date = entryDate;
+  record.savedAt = new Date().toISOString();
+
+  const all = Object.assign({}, getAll());
+  all[entryDate] = record;
+  saveAll(all);
+  showToast(entryDate === todayStr ? '✓ 記録を保存しました' : `✓ ${formatDate(entryDate)} を保存しました`);
+}
+
+// ── 記録する日を切り替え ─────────────────────────────
+function resetForm() {
+  record = {};
+  otherSymptoms = new Set();
+  tenkiSet = new Set();
+  document.querySelectorAll('#page-today .toggle-btn.selected, #page-today .face-btn.selected').forEach(b => b.classList.remove('selected'));
+  document.getElementById('memoInput').value = '';
+  document.getElementById('bentu-state-row').style.display = 'none';
+  document.getElementById('seiri-sub-row').style.display = 'none';
+  document.getElementById('zutsuu-sub-row').style.display = 'none';
+}
+
+function setEntryDate(ds) {
+  if (!ds) return;
+  entryDate = ds;
+  document.getElementById('entryDateInput').value = ds;
+  document.getElementById('entryTodayBtn').classList.toggle('show', ds !== todayStr);
+  resetForm();
+  loadToday();
+  updateAdvice();
+}
+
+// ── Load existing record for entryDate ───────────────
+function loadToday() {
+  const all = getAll();
+  const r = all[entryDate];
+  if (!r) return;
+  record = { ...r };
+  otherSymptoms = new Set(r.other || []);
+  tenkiSet = new Set(Array.isArray(r.tenki) ? r.tenki : (r.tenki ? [r.tenki] : []));
+  record.tenki = [...tenkiSet];
+
+  // Restore toggles
+  Object.keys(r).forEach(key => {
+    if (key === 'other' || key === 'tenki' || key === 'taichou' || key === 'memo' || key === 'date' || key === 'savedAt') return;
+    const val = r[key];
+    const btn = document.querySelector(`[data-key="${key}"][data-val="${val}"]`);
+    if (btn) btn.classList.add('selected');
+  });
+  // Restore 天気 (multi)
+  tenkiSet.forEach(v => {
+    const tb = document.querySelector(`[data-key="tenki"][data-val="${v}"]`);
+    if (tb) tb.classList.add('selected');
+  });
+  // Restore face
+  if (r.taichou) {
+    const fb = document.querySelector(`[data-key="taichou"][data-val="${r.taichou}"]`);
+    if (fb) fb.classList.add('selected');
+  }
+  // Restore multi
+  (r.other || []).forEach(v => {
+    const mb = document.querySelector(`[data-key="other"][data-val="${v}"]`);
+    if (mb) mb.classList.add('selected');
+  });
+  // Restore memo
+  document.getElementById('memoInput').value = r.memo || '';
+  // Show sub-rows
+  if (r.bentu && r.bentu !== 'なし') document.getElementById('bentu-state-row').style.display = 'flex';
+  if (r.seiri === '生理中') document.getElementById('seiri-sub-row').style.display = 'flex';
+  if (r.zutsuu && r.zutsuu !== 'なし') document.getElementById('zutsuu-sub-row').style.display = 'flex';
+  updateAdvice();
+}
+
+// ── Calendar ────────────────────────────────────────
+const CAL_LABELS = ['日','月','火','水','木','金','土'];
+
+function changeMonth(d) {
+  calMonth.setMonth(calMonth.getMonth() + d);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const y = calMonth.getFullYear();
+  const m = calMonth.getMonth();
+  document.getElementById('calTitle').textContent = `${y}年${m+1}月`;
+
+  const all = getAll();
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+
+  const firstDay = (new Date(y, m, 1).getDay() + 6) % 7; // 月曜始まり
+  const lastDate = new Date(y, m+1, 0).getDate();
+
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-day empty';
+    grid.appendChild(el);
+  }
+
+  const pstats = getPeriodStats();
+  for (let d = 1; d <= lastDate; d++) {
+    const ds = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const r = all[ds];
+    const pred = predFor(ds, pstats);
+    const el = document.createElement('div');
+    el.className = 'cal-day' + (ds === todayStr ? ' today' : '') + (r ? ' has-record' : '') + (pred ? ' pred-' + pred : '');
+    let mark = '';
+    if (pred === 'period') mark = '<div class="pred-mark">🌸予</div>';
+    else if (pred === 'ovu') mark = '<div class="pred-mark">🥚排</div>';
+    else if (pred === 'pms') mark = '<div class="pred-mark">⚠️PMS</div>';
+    el.innerHTML = `<div class="day-num">${d}</div><div class="dots">${makeDots(r)}</div>${mark}`;
+    el.onclick = () => openEditModal(ds);
+    grid.appendChild(el);
+  }
+}
+
+function makeDots(r) {
+  if (!r) return '';
+  let html = '';
+  if (r.bentu && r.bentu !== 'なし') html += `<div class="dot" style="background:#8bc34a"></div>`;
+  if (r.seiri && r.seiri !== 'なし') html += `<div class="dot" style="background:#e91e8c"></div>`;
+  if (r.zutsuu && r.zutsuu !== 'なし') html += `<div class="dot" style="background:#7c6fc0"></div>`;
+  if (r.taichou) html += `<div class="dot" style="background:#29b6f6"></div>`;
+  return html;
+}
+
+// ── History ─────────────────────────────────────────
+function renderHistory() {
+  const all = getAll();
+  const keys = Object.keys(all).sort().reverse();
+  const list = document.getElementById('historyList');
+  if (keys.length === 0) {
+    list.innerHTML = '<div class="empty">記録がまだありません</div>';
+    return;
+  }
+  list.innerHTML = keys.map(k => {
+    const r = all[k];
+    return `
+      <div class="history-item">
+        <div class="history-date">
+          ${formatDate(k)}
+          <span style="float:right;display:flex;gap:8px">
+            <button class="history-del" onclick="openEditModal('${k}')">✏️</button>
+            <button class="history-del" onclick="deleteRecord('${k}')">🗑</button>
+          </span>
+        </div>
+        <div class="history-tags">${makeTags(r)}</div>
+        ${r.memo ? `<div class="history-memo">📝 ${esc(r.memo)}</div>` : ''}
+        <details class="history-advice">
+          <summary>🌿 この日のワンポイント</summary>
+          <div class="history-advice-body">${buildAdviceHtml(r, k)}</div>
+        </details>
+      </div>`;
+  }).join('');
+}
+
+function makeTags(r) {
+  let tags = [];
+  if (r.kinmu) tags.push(`<span class="history-tag" style="background:#fff3e0;color:#e65100">🏢 ${r.kinmu}</span>`);
+  if (r.bentu && r.bentu !== 'なし') tags.push(`<span class="history-tag" style="background:#f1f8e9;color:#558b2f">🟢 便通 ${r.bentu}${r.bentu_state ? ' / '+r.bentu_state : ''}</span>`);
+  if (r.seiri && r.seiri !== 'なし') tags.push(`<span class="history-tag" style="background:#fce4ec;color:#c2185b">🌸 ${r.seiri}${r.seiri_ryo ? ' / '+r.seiri_ryo : ''}${r.seiri_itami ? ' / '+r.seiri_itami : ''}</span>`);
+  if (r.zutsuu && r.zutsuu !== 'なし') tags.push(`<span class="history-tag" style="background:#ede7f6;color:#512da8">💜 頭痛 ${r.zutsuu}${r.zutsuu_type ? ' / '+r.zutsuu_type : ''}</span>`);
+  if (r.taichou) {
+    const faces = {5:'😊',4:'🙂',3:'😐',2:'😔',1:'😢'};
+    tags.push(`<span class="history-tag" style="background:#e3f4fd;color:#0277bd">${faces[r.taichou]} 体調 ${r.taichou}/5</span>`);
+  }
+  if (r.other && r.other.length) tags.push(`<span class="history-tag" style="background:#f5f5f5;color:#666">${r.other.join(' / ')}</span>`);
+  const tenkiStr = Array.isArray(r.tenki) ? r.tenki.join(' ') : (r.tenki || '');
+  if (tenkiStr || r.kiatsu) tags.push(`<span class="history-tag" style="background:#e0f7fa;color:#00838f">${tenkiStr || '🌤'}${r.kiatsu && r.kiatsu !== '気にならない' ? ' / 気圧'+r.kiatsu : ''}</span>`);
+  return tags.join('');
+}
+
+function deleteRecord(key) {
+  if (!confirm(`${formatDate(key)} の記録を削除しますか？`)) return;
+  const all = getAll();
+  delete all[key];
+  saveAll(all);
+  renderHistory();
+  renderCalendar();
+  if (key === entryDate) {
+    resetForm();
+    updateAdvice();
+  }
+}
+
+// ── Edit modal ────────────────────────────────────────
+let editKey = null;
+let editRecord = {};
+let editOther = new Set();
+let editTenki = new Set();
+
+function openEditModal(key) {
+  editKey = key;
+  const all = getAll();
+  editRecord = Object.assign({}, all[key] || {});
+  editOther = new Set(editRecord.other || []);
+  editTenki = new Set(Array.isArray(editRecord.tenki) ? editRecord.tenki : (editRecord.tenki ? [editRecord.tenki] : []));
+  editRecord.tenki = [...editTenki];
+
+  document.getElementById('editModalTitle').textContent = formatDate(key);
+
+  // Reset all buttons
+  document.querySelectorAll('#editModal .toggle-btn, #editModal .face-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('e-bentu-state-row').style.display = 'none';
+  document.getElementById('e-seiri-sub-row').style.display = 'none';
+  document.getElementById('e-zutsuu-sub-row').style.display = 'none';
+
+  // Restore values
+  ['kinmu','bentu','bentu_state','seiri','seiri_ryo','seiri_itami','zutsuu','zutsuu_type','kiatsu'].forEach(k => {
+    if (editRecord[k]) {
+      const btn = document.querySelector(`#editModal [data-ekey="${k}"][data-val="${editRecord[k]}"]`);
+      if (btn) btn.classList.add('selected');
+    }
+  });
+  editTenki.forEach(v => {
+    const tb = document.querySelector(`#editModal [data-ekey="tenki"][data-val="${v}"]`);
+    if (tb) tb.classList.add('selected');
+  });
+  if (editRecord.taichou) {
+    const fb = document.querySelector(`#editModal [data-ekey="taichou"][data-val="${editRecord.taichou}"]`);
+    if (fb) fb.classList.add('selected');
+  }
+  editOther.forEach(v => {
+    const mb = document.querySelector(`#editModal [data-ekey="other"][data-val="${v}"]`);
+    if (mb) mb.classList.add('selected');
+  });
+  document.getElementById('editMemo').value = editRecord.memo || '';
+
+  if (editRecord.bentu && editRecord.bentu !== 'なし') document.getElementById('e-bentu-state-row').style.display = 'flex';
+  if (editRecord.seiri === '生理中') document.getElementById('e-seiri-sub-row').style.display = 'flex';
+  if (editRecord.zutsuu && editRecord.zutsuu !== 'なし') document.getElementById('e-zutsuu-sub-row').style.display = 'flex';
+
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('open');
+}
+
+function eToggle(btn) {
+  const key = btn.dataset.ekey;
+  const val = btn.dataset.val;
+  btn.closest('.toggle-row, .sub-row').querySelectorAll(`[data-ekey="${key}"]`).forEach(b => b.classList.remove('selected'));
+  if (editRecord[key] === val) { delete editRecord[key]; }
+  else { btn.classList.add('selected'); editRecord[key] = val; }
+
+  if (key === 'bentu') {
+    document.getElementById('e-bentu-state-row').style.display = (val !== 'なし' && editRecord[key]) ? 'flex' : 'none';
+    if (val === 'なし') { delete editRecord.bentu_state; document.querySelectorAll('#editModal [data-ekey="bentu_state"]').forEach(b => b.classList.remove('selected')); }
+  }
+  if (key === 'seiri') {
+    document.getElementById('e-seiri-sub-row').style.display = (val === '生理中' && editRecord[key]) ? 'flex' : 'none';
+    if (val !== '生理中') { delete editRecord.seiri_ryo; delete editRecord.seiri_itami; document.querySelectorAll('#editModal [data-ekey="seiri_ryo"],[data-ekey="seiri_itami"]').forEach(b => b.classList.remove('selected')); }
+  }
+  if (key === 'zutsuu') {
+    document.getElementById('e-zutsuu-sub-row').style.display = (val !== 'なし' && editRecord[key]) ? 'flex' : 'none';
+    if (val === 'なし') { delete editRecord.zutsuu_type; document.querySelectorAll('#editModal [data-ekey="zutsuu_type"]').forEach(b => b.classList.remove('selected')); }
+  }
+}
+
+function eFace(btn) {
+  const val = btn.dataset.val;
+  document.querySelectorAll('#editModal .face-btn').forEach(b => b.classList.remove('selected'));
+  if (editRecord.taichou === val) { delete editRecord.taichou; }
+  else { btn.classList.add('selected'); editRecord.taichou = val; }
+}
+
+function eMulti(btn) {
+  const val = btn.dataset.val;
+  if (editOther.has(val)) { editOther.delete(val); btn.classList.remove('selected'); }
+  else { editOther.add(val); btn.classList.add('selected'); }
+}
+
+function eTenki(btn) {
+  const val = btn.dataset.val;
+  if (editTenki.has(val)) { editTenki.delete(val); btn.classList.remove('selected'); }
+  else { editTenki.add(val); btn.classList.add('selected'); }
+}
+
+function saveEditRecord() {
+  editRecord.other = [...editOther];
+  editRecord.tenki = [...editTenki];
+  editRecord.memo = document.getElementById('editMemo').value.trim();
+  const all = Object.assign({}, getAll());
+  all[editKey] = editRecord;
+  saveAll(all);
+  closeEditModal();
+  renderCalendar();
+  renderHistory();
+  showToast('✓ 記録を更新しました');
+}
+
+// ── 分析タブ ─────────────────────────────────────────
+let analysisRange = 30;
+function rangeDates(n) { const arr = []; for (let i = n-1; i >= 0; i--) arr.push(dateAdd(todayStr, -i)); return arr; }
+function mdLabel(ds) { const p = ds.split('-').map(Number); return p[1] + '/' + p[2]; }
+
+function renderAnalysis() { renderCycleCard(); renderMoodChart(); renderCounts(); renderInsights(); }
+function setAnalysisRange(n, btn) {
+  analysisRange = n;
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderMoodChart(); renderCounts(); renderInsights();
+}
+
+function renderCycleCard() {
+  const stats = getPeriodStats();
+  const box = document.getElementById('cycleContent');
+  if (!stats) { box.innerHTML = '<div style="font-size:13px;color:#888">「生理中」を記録すると、次回・排卵日・PMS期を予測します🌸</div>'; return; }
+  const dToNext = daysBetween(todayStr, stats.nextStart);
+  const nextLabel = dToNext === 0 ? '今日' : (dToNext > 0 ? `あと${dToNext}日` : `${-dToNext}日前に予定日`);
+  let html = `<div class="cycle-grid">
+    <div class="cycle-stat"><div class="lbl">次の生理（予測）</div><div class="val">${shortDate(stats.nextStart)}</div><div class="lbl" style="margin-top:2px">${nextLabel}</div></div>
+    <div class="cycle-stat ovu"><div class="lbl">排卵日（予測）</div><div class="val">${shortDate(stats.ovulation)}</div></div>
+    <div class="cycle-stat pms"><div class="lbl">PMS期スタート</div><div class="val">${shortDate(stats.pmsStart)}</div></div>
+    <div class="cycle-stat cyc"><div class="lbl">平均周期 / 生理日数</div><div class="val">${stats.avgCycle}日 / ${stats.avgLen}日</div></div>
+  </div>`;
+  if (dToNext <= 5 && dToNext >= 0) html += `<div class="insight warn" style="margin-top:10px">⚠️ まもなくPMS〜月経期。ピッタ＆ヴァータが高まりやすい時期です。甘酸っぱい温かい食事・ローズティーで心を落ち着け、辛い物やカフェインは控えめに。</div>`;
+  html += `<div style="font-size:11px;color:#bbb;margin-top:8px">※${stats.count}回の記録から算出。記録が増えるほど精度が上がります。</div>`;
+  box.innerHTML = html;
+}
+
+function renderMoodChart() {
+  const all = getAll();
+  const dates = rangeDates(analysisRange);
+  const pts = dates.map(d => { const r = all[d]; return r && r.taichou ? Number(r.taichou) : null; });
+  const has = pts.some(v => v != null);
+  const cv = document.getElementById('moodChart');
+  const empty = document.getElementById('moodEmpty');
+  if (window._moodChart) window._moodChart.destroy();
+  if (!has) { cv.style.display = 'none'; empty.style.display = 'block'; return; }
+  cv.style.display = 'block'; empty.style.display = 'none';
+  window._moodChart = new Chart(cv, {
+    type: 'line',
+    data: { labels: dates.map(mdLabel), datasets: [{ data: pts, borderColor: '#29b6f6', backgroundColor: 'rgba(41,182,246,.12)', spanGaps: true, tension: .3, pointRadius: 2, fill: true }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { min: 1, max: 5, ticks: { stepSize: 1 } }, x: { ticks: { maxTicksLimit: 8, autoSkip: true } } } }
+  });
+}
+
+function renderCounts() {
+  const all = getAll();
+  const recs = rangeDates(analysisRange).map(d => all[d]).filter(Boolean);
+  document.getElementById('countRangeLabel').textContent = analysisRange;
+  const row = (l, n) => `<div class="count-row"><span>${l}</span><span class="n">${n}</span></div>`;
+  const zutsuuDays = recs.filter(r => r.zutsuu && r.zutsuu !== 'なし').length;
+  const seiriDays = recs.filter(r => r.seiri === '生理中').length;
+  const lowKiatsu = recs.filter(r => r.kiatsu === 'つらい(低気圧)').length;
+  const benpiDays = recs.filter(r => r.bentu === 'なし' || r.bentu_state === '便秘気味' || r.bentu_state === '硬め').length;
+  const moodVals = recs.map(r => r.taichou ? Number(r.taichou) : null).filter(v => v != null);
+  const moodAvg = moodVals.length ? (moodVals.reduce((s,v)=>s+v,0)/moodVals.length).toFixed(1) : '—';
+  const symCount = {};
+  recs.forEach(r => (r.other||[]).forEach(s => symCount[s] = (symCount[s]||0)+1));
+  const topSym = Object.entries(symCount).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  let html = '';
+  html += row('記録した日数', recs.length + '日');
+  html += row('💙 体調スコア平均', moodAvg + (moodAvg !== '—' ? ' / 5' : ''));
+  html += row('💜 頭痛があった日', zutsuuDays + '日');
+  html += row('🌸 生理中だった日', seiriDays + '日');
+  html += row('🌧 低気圧がつらい日', lowKiatsu + '日');
+  html += row('🟢 便秘気味の日', benpiDays + '日');
+  if (topSym.length) html += row('よく出た症状', topSym.map(s => `${s[0]}(${s[1]})`).join('、'));
+  document.getElementById('countContent').innerHTML = html;
+}
+
+function renderInsights() {
+  const all = getAll();
+  const recs = rangeDates(analysisRange).map(d => all[d]).filter(Boolean);
+  const avg = a => a.reduce((s,v)=>s+v,0)/a.length;
+  const tips = [];
+
+  // 頭痛 × 低気圧
+  const lowDays = recs.filter(r => r.kiatsu === 'つらい(低気圧)');
+  const normDays = recs.filter(r => r.kiatsu && r.kiatsu !== 'つらい(低気圧)');
+  if (lowDays.length >= 3 && normDays.length >= 3) {
+    const lowH = lowDays.filter(r => r.zutsuu && r.zutsuu !== 'なし').length / lowDays.length;
+    const normH = normDays.filter(r => r.zutsuu && r.zutsuu !== 'なし').length / normDays.length;
+    if (lowH > normH + 0.15) tips.push(['warn', `🌧 <b>低気圧の日は頭痛が出やすい</b>傾向（低気圧時${Math.round(lowH*100)}% / 通常時${Math.round(normH*100)}%）。気圧が下がる日は早めに休息・水分・耳まわりのマッサージを。`]);
+  }
+
+  // 頭痛 × 生理周期
+  const stats = getPeriodStats();
+  if (stats) {
+    const headDays = recs.filter(r => r.zutsuu && r.zutsuu !== 'なし' && r.date);
+    if (headDays.length >= 3) {
+      const near = headDays.filter(r => r.seiri === '生理中' || stats.starts.some(s => { const diff = daysBetween(r.date, s); return diff >= 0 && diff <= 5; })).length;
+      if (near / headDays.length >= 0.5) tips.push(['warn', `🌸 頭痛の約${Math.round(near/headDays.length*100)}%が<b>生理前後に集中</b>。PMS〜月経期はピッタ＆ヴァータが乱れやすい時期。予定日前は刺激物を控え、こめかみのオイルケアを。`]);
+    }
+  }
+
+  // 体調 × 勤務
+  const zaitaku = recs.filter(r => r.kinmu === '在宅勤務' && r.taichou).map(r => Number(r.taichou));
+  const shussha = recs.filter(r => r.kinmu === '出社' && r.taichou).map(r => Number(r.taichou));
+  if (zaitaku.length >= 3 && shussha.length >= 3) {
+    const za = avg(zaitaku), sh = avg(shussha);
+    if (Math.abs(za - sh) >= 0.4) { const better = za > sh ? '在宅勤務' : '出社'; tips.push(['ok', `💙 <b>${better}の日の方が体調が良い</b>傾向（在宅${za.toFixed(1)} / 出社${sh.toFixed(1)}）。働き方の参考に。`]); }
+  }
+
+  const box = document.getElementById('insightContent');
+  if (tips.length === 0) { box.innerHTML = '<div style="font-size:13px;color:#888">記録が増えると、頭痛と気圧・生理周期・睡眠などの関係を自動で分析します。まずは毎日の記録を続けてみましょう🌱</div>'; return; }
+  box.innerHTML = tips.map(t => `<div class="insight ${t[0] === 'warn' ? 'warn' : ''}">${t[1]}</div>`).join('');
+}
+
+// ── Init ─────────────────────────────────────────────
+function init() {
+  const days = ['日','月','火','水','木','金','土'];
+  document.getElementById('headerDate').textContent =
+    `${today.getFullYear()}年${today.getMonth()+1}月${today.getDate()}日（${days[today.getDay()]}）`;
+  document.getElementById('entryDateInput').value = entryDate;
+  document.getElementById('entryDateInput').max = todayStr;
+  loadToday();
+  updateAdvice();
+}
+
+// PWA service worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
