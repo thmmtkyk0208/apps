@@ -455,7 +455,7 @@
     <div class="form-group">
       <label class="form-label">金額</label>
       <div class="amount-input-wrap">
-        <input type="text" class="form-input" id="inputAmount" placeholder="0" inputmode="none" readonly onclick="toggleCalc(true)">
+        <input type="text" class="form-input" id="inputAmount" placeholder="0" inputmode="none" readonly onfocus="this.blur()" onclick="toggleCalc(true)">
       </div>
       <div class="calc-pad" id="calcPad" style="display:none">
         <button type="button" class="calc-btn calc-fn" onclick="calcPress('C')">C</button>
@@ -634,7 +634,7 @@
     <div class="form-group">
       <label class="form-label">金額</label>
       <div class="amount-input-wrap">
-        <input type="text" class="form-input" id="editAssetAmount" placeholder="0" inputmode="none" readonly onclick="toggleAssetCalc(true)">
+        <input type="text" class="form-input" id="editAssetAmount" placeholder="0" inputmode="none" readonly onfocus="this.blur()" onclick="toggleAssetCalc(true)">
       </div>
       <div class="calc-pad" id="assetCalcPad" style="display:none">
         <button type="button" class="calc-btn calc-fn" onclick="assetCalcPress('C')">C</button>
@@ -864,12 +864,12 @@ function doLogout() {
 function getTransactions() { return _transactions; }
 function saveTransactions(txs) {
   _transactions = txs;
-  docRef.set({ transactions: txs, assets: _assets }, { merge: true });
+  docRef.set({ transactions: txs }, { merge: true });
 }
 function getAssets() { return JSON.parse(JSON.stringify(_assets)); }
 function saveAssetsData(a) {
   _assets = a;
-  docRef.set({ transactions: _transactions, assets: a }, { merge: true });
+  docRef.set({ assets: a }, { merge: true });
 }
 function saveRecurringData(r) { _recurring = r; docRef.set({ recurring: r }, { merge: true }); }
 function saveDividendsData(d) { _dividends = d; docRef.set({ dividends: d }, { merge: true }); }
@@ -1630,7 +1630,10 @@ function saveAssets() {
   const assets = getAssets();
   assets.forEach(a => {
     const el = document.getElementById('asset_' + a.id);
-    if (el) a.amount = parseInt(el.value) || a.amount;
+    if (el) {
+      const v = parseInt(el.value);
+      if (!isNaN(v) && v >= 0) a.amount = v;
+    }
   });
   saveAssetsData(assets);
   upsertSnapshot();
@@ -1654,20 +1657,12 @@ function exportCSV() {
   const txs = getTransactions();
   if (txs.length === 0) { alert('データがありません'); return; }
 
-  const catLabel = {
-    food:'食費', dining:'外食', housing:'住居', utility:'光熱費',
-    transport:'交通費', comm:'通信費', medical:'医療費', beauty:'美容',
-    clothing:'衣類', education:'教育', leisure:'娯楽', travel:'旅行',
-    invest:'投資', gift:'ギフト', daily:'日用雑貨', social:'交際費', car:'車', other:'その他',
-    salary:'給与', pension:'遺族年金', dividend:'配当金', bonus:'賞与', other_in:'その他'
-  };
-
   const rows = [['日付', '種別', 'カテゴリ', '金額', 'メモ']];
-  txs.sort((a, b) => a.date.localeCompare(b.date)).forEach(t => {
+  [...txs].sort((a, b) => a.date.localeCompare(b.date)).forEach(t => {
     rows.push([
       t.date,
       t.type === 'income' ? '収入' : '支出',
-      catLabel[t.catId] || t.catId,
+      getCat(t.catId, t.type).label,
       t.amount,
       t.memo || ''
     ]);
